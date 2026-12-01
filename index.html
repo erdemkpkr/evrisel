@@ -84,7 +84,7 @@ body.inist .tabs,body.inist #bnav,body.inist #roBar{display:none!important}body.
 #periods.arsivsec .w,#periods.arsivsec #periodEnd,#periods.arsivsec #delPeriod,#periods.arsivsec .inline{display:none!important}
 .aimsgs{max-height:460px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:2px}.aimsg{border-radius:14px;padding:9px 12px;line-height:1.5;font-size:15px;max-width:92%}.aimsg p{margin:4px 0}.aimsg ul,.aimsg ol{margin:4px 0;padding-left:20px}.aimsg.u{align-self:flex-end;background:#176bd1;color:#fff;white-space:pre-wrap}.aimsg.a{align-self:flex-start;background:#edf3fb}.aithink{opacity:.7;font-style:italic}.aiempty{margin:4px}
 .aiin{display:flex;gap:8px;align-items:flex-end}.aiin textarea{flex:1;min-height:46px;resize:vertical}.aiin button{min-width:90px}.aifoot{margin-top:6px}.aichips button{text-align:left}
-.aiact{margin-top:4px;text-align:right}.aiact button{min-height:26px;padding:2px 8px;font-size:12px;background:transparent;color:inherit;opacity:.7}
+.aiact{margin-top:4px;text-align:right}.aiact .aibtn{opacity:1;border:1px solid currentColor}.aiyorumlar{margin-top:6px;font-size:13px;border-top:1px dashed rgba(127,127,127,.4);padding-top:4px}.aiyform{margin-top:6px;display:grid;gap:6px}.aiyform textarea{width:100%;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid #c9d6e6;font:inherit;font-size:14px}html.dark .aiyform textarea{background:#1b1e25;color:#e6e9ef;border-color:#3a4150}.aiact button{min-height:26px;padding:2px 8px;font-size:12px;background:transparent;color:inherit;opacity:.7}
 .aitbl{overflow-x:auto}.aitbl table{font-size:13px}.aitbl td,.aitbl th{text-align:left;white-space:normal}
 .aitaslak,.aiplan{background:rgba(127,127,127,.1);border-radius:10px;padding:8px 10px;margin-top:8px}.aitaslak pre,.itirazpre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;margin:6px 0 0;background:rgba(127,127,127,.08);padding:8px;border-radius:8px}.aitaslak button,.aiplan button{min-height:30px;padding:3px 9px;font-size:12px}.aiplan .row{padding:4px 0;gap:8px}
 .aiwa{display:inline-flex;align-items:center;min-height:30px;padding:3px 9px;border-radius:11px;background:#25d366;color:#fff!important;text-decoration:none;font-weight:700;font-size:12px}.acts .aiwa{min-height:44px;padding:10px 13px;font-size:14px}
@@ -694,6 +694,7 @@ async function _eskiTekDosya(){
 }
 window.butceAddPlan=p=>{if(!B||RO())return false;const t=String(p.tarih||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(t)||!(+p.tutar>0)){alert('Tarih ya da tutar anlaşılamadı.');return false}const A={...(B.ayarlar||{})};A.planlanan=(A.planlanan||[]).concat([{id:Date.now(),ad:String(p.ad||'Ödeme').slice(0,80),tutar:Math.round(+p.tutar*100)/100,tarih:t,not:String(p.not||'').slice(0,200)}]);B.ayarlar=A;push({ayarlar:A});draw();return true};
 document.addEventListener('click',e=>{const d=e.target.closest('[data-btdelplan]');if(d&&B&&!RO()){if(!confirm('Bu planlanan ödeme silinsin mi?'))return;const A={...(B.ayarlar||{})};A.planlanan=(A.planlanan||[]).filter(p=>String(p.id)!==d.dataset.btdelplan);B.ayarlar=A;push({ayarlar:A});draw();return}if(e.target.id==='btPlanEkle'){if(window.butceAddPlan({ad:q('#btPlanAd').value.trim()||'Ödeme',tutar:num(q('#btPlanTutar').value),tarih:q('#btPlanTarih').value,not:''})){q('#btPlanAd').value='';q('#btPlanTutar').value='';q('#btPlanTarih').value=''}}});
+window.butceOnayRapor=r=>{if(!B||RO())return false;const A={...(B.ayarlar||{})};A.onaylanan_raporlar=(A.onaylanan_raporlar||[]).concat([r]).slice(-10);B.ayarlar=A;push({ayarlar:A});return true};
 window.butceOpen=()=>{vis();if(!hasB())return;draw();pull()};
 window.butceVis=vis;
 initForm();vis();
@@ -923,8 +924,29 @@ window.AIChat=function(el,mode,opt){
     if(m.taslak)s+='<div class="aitaslak"><div class="row"><b>✉️ Mesaj taslağı</b><span><button data-aicopy="'+i+'">Kopyala</button> <a class="aiwa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(m.taslak)+'">WhatsApp</a> <a class="aiwa" href="mailto:?subject='+encodeURIComponent('Ekstre itirazı')+'&body='+encodeURIComponent(m.taslak)+'">E-posta</a></span></div><pre>'+h(m.taslak)+'</pre></div>';
     if(m.planlar&&m.planlar.length)s+='<div class="aiplan">'+m.planlar.map((p,j)=>'<div class="row"><span>📅 <b>'+h(p.ad)+'</b> · '+h(p.tarih.split('-').reverse().join('/'))+' · <b>£'+Number(p.tutar).toLocaleString('tr-TR',{minimumFractionDigits:2})+'</b>'+(p.not?'<br><small class="muted">'+h(p.not)+'</small>':'')+'</span>'+(RO()?'':(p.eklendi?'<span class="ok">✓ Eklendi</span>':'<button class="primary" data-aiplan="'+i+'|'+j+'">Bütçeye ekle</button>'))+'</div>').join('')+'</div>';
     return s}
+  function act(m,i){if(m.role!=='assistant')return '';const err=/^⚠️ Cevap alınamadı/.test(m.content);
+    let s='<div class="aiact"><button data-aicopyans="'+i+'">Kopyala</button>';
+    if(!err&&!m.yukleniyor){s+=m.onay?' <span class="ok">✓ Onaylandı ('+h(m.onay)+')</span>':(RO()?'':' <button class="aibtn" data-aionay="'+i+'">✔ Onayla</button>');s+=' <button class="aibtn" data-aiyorum="'+i+'">💬 Yorum yap</button>'}
+    if(m.yukleniyor)s+=' <span class="muted">Rapor güncelleniyor…</span>';
+    s+='</div>';
+    if(m.guncel)s+='<div class="muted" style="font-size:12px;text-align:right">Yorumlarınla '+m.guncel+' kez güncellendi</div>';
+    if(m.yorumlar&&m.yorumlar.length)s+='<div class="aiyorumlar">'+m.yorumlar.map(y=>'<div class="muted">💬 '+h(y)+'</div>').join('')+'</div>';
+    if(m.yorumAc&&!m.yukleniyor)s+='<div class="aiyform"><textarea rows="2" maxlength="1500" placeholder="Bu rapora yorumun. Örnek: £10 eksik değil, o parayı nakit ödedim."></textarea><button class="primary" data-aiyorumgo="'+i+'">Raporu güncelle</button></div>';
+    return s}
+  const ctx=m=>m.role==='assistant'&&m.yorumlar&&m.yorumlar.length?m.content+'\n\n(Kullanıcının bu rapora yorumları, rapor bunlara göre güncellendi: '+m.yorumlar.join(' | ')+')'+(m.onay?' (Kullanıcı bu raporu onayladı.)':''):(m.onay?m.content+'\n\n(Kullanıcı bu raporu onayladı.)':m.content);
+  async function yorum(i,txt){txt=String(txt||'').trim();const m=msgs[i];if(!txt||!m||busy||m.yukleniyor)return;
+    m.yukleniyor=true;busy=true;btn.disabled=true;draw();
+    try{const hist=msgs.slice(0,i+1).map(x=>({role:x.role,content:ctx(x)}));
+      hist.push({role:'user',content:'Bu rapora yorumum: "'+txt+'". Yorumumu dikkate al, gerekiyorsa rakamları yeniden hesapla ve güncel raporun TAMAMINI aynı biçimde yeniden yaz (yorumuma ayrıca cevap verme, sadece güncel rapor). Yorumum yeni bir bilgiyse rapora işle.'});
+      const r=await fetch(API+'/api/ai',{method:'POST',headers:{'x-api-key':apiKey,'content-type':'application/json'},body:JSON.stringify({mode,messages:hist})});
+      const j=await r.json().catch(()=>({error:'Sunucu cevabı okunamadı'}));
+      if(!r.ok||!j.ok)throw new Error(r.status===401?'Anahtar hatalı':(j.error||'hata '+r.status));
+      m.content=j.cevap||m.content;m.taslak=j.mesaj_taslagi||'';m.planlar=j.planli_odemeler||[];(m.yorumlar||(m.yorumlar=[])).push(txt);m.guncel=(m.guncel||0)+1;m.onay=null;m.yorumAc=false;if(i===msgs.length-1&&j.hizli_sorular)son=j.hizli_sorular;
+    }catch(e){alert('Rapor güncellenemedi: '+e.message)}
+    m.yukleniyor=false;busy=false;btn.disabled=false;store(mode,msgs);draw();if(i===msgs.length-1)chip(son&&son.length?son:null);
+  }
   function draw(){
-    box.innerHTML=msgs.length?msgs.map((m,i)=>'<div class="aimsg '+(m.role==='user'?'u':'a')+'">'+(m.role==='user'?h(m.content):md(m.content)+extra(m,i))+(m.role==='assistant'?'<div class="aiact"><button data-aicopyans="'+i+'">Kopyala</button></div>':'')+'</div>').join(''):'<p class="muted aiempty">Aşağıdaki örneklerden birine dokun ya da kendi sorunu yaz.</p>';
+    box.innerHTML=msgs.length?msgs.map((m,i)=>'<div class="aimsg '+(m.role==='user'?'u':'a')+'">'+(m.role==='user'?h(m.content):md(m.content)+extra(m,i))+act(m,i)+'</div>').join(''):'<p class="muted aiempty">Aşağıdaki örneklerden birine dokun ya da kendi sorunu yaz.</p>';
     if(busy)box.insertAdjacentHTML('beforeend','<div class="aimsg a aithink">Düşünüyor…</div>');
     box.scrollTop=box.scrollHeight;
   }
@@ -932,7 +954,7 @@ window.AIChat=function(el,mode,opt){
     q=String(q||'').trim();if(!q||busy)return;
     msgs.push({role:'user',content:q});ta.value='';busy=true;btn.disabled=true;draw();
     try{
-      const r=await fetch(API+'/api/ai',{method:'POST',headers:{'x-api-key':apiKey,'content-type':'application/json'},body:JSON.stringify({mode,messages:msgs.map(m=>({role:m.role,content:m.content}))})});
+      const r=await fetch(API+'/api/ai',{method:'POST',headers:{'x-api-key':apiKey,'content-type':'application/json'},body:JSON.stringify({mode,messages:msgs.map(m=>({role:m.role,content:ctx(m)}))})});
       const j=await r.json().catch(()=>({error:'Sunucu cevabı okunamadı'}));
       if(!r.ok||!j.ok)throw new Error(r.status===401?'Anahtar hatalı':(j.error||'hata '+r.status));
       msgs.push({role:'assistant',content:j.cevap||'',taslak:j.mesaj_taslagi||'',planlar:j.planli_odemeler||[]});son=j.hizli_sorular;
@@ -945,6 +967,12 @@ window.AIChat=function(el,mode,opt){
   el.querySelector('.aiclr').onclick=()=>{msgs=[];store(mode,msgs);draw();chip()};
   box.addEventListener('click',async e=>{
     const c=e.target.closest('[data-aicopy],[data-aicopyans]');if(c){const m=msgs[+(c.dataset.aicopy??c.dataset.aicopyans)];const t=c.dataset.aicopy!=null?m.taslak:m.content;try{await navigator.clipboard.writeText(t);c.textContent='Kopyalandı ✓'}catch(err){c.textContent='Kopyalanamadı'}return}
+    const yo=e.target.closest('[data-aiyorum]');if(yo){const m=msgs[+yo.dataset.aiyorum];m.yorumAc=!m.yorumAc;draw();if(m.yorumAc){const t=yo.closest('.aimsg').querySelector('.aiyform textarea');if(t)t.focus()}return}
+    const yg=e.target.closest('[data-aiyorumgo]');if(yg){const t=yg.closest('.aiyform').querySelector('textarea');yorum(+yg.dataset.aiyorumgo,t&&t.value);return}
+    const on=e.target.closest('[data-aionay]');if(on&&!RO()){const i=+on.dataset.aionay,m=msgs[i],d=new Date(),gun=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+      const soru=(msgs.slice(0,i).reverse().find(x=>x.role==='user')||{}).content||'';
+      if(mode==='butce'&&window.butceOnayRapor&&!window.butceOnayRapor({id:Date.now(),tarih:d.toISOString().slice(0,10),soru:soru.slice(0,300),rapor:m.content.slice(0,1200),yorumlar:(m.yorumlar||[]).slice(-5)}))return;
+      m.onay=gun;store(mode,msgs);draw();return}
     const p=e.target.closest('[data-aiplan]');if(p){const[i,j]=p.dataset.aiplan.split('|').map(Number);const pl=msgs[i].planlar[j];if(window.butceAddPlan&&window.butceAddPlan(pl)){pl.eklendi=true;store(mode,msgs);draw()}}
   });
   if(opt.ilkSoru){ta.value=opt.ilkSoru}
