@@ -533,7 +533,7 @@ function draw(){
   const em=Number(c.A.acil_durum_fonu_hedefi)||0,kum=c.accs.find(a=>/kumbara|savings|birikim/i.test(a.n));
   q('#btFree').innerHTML='<div class="entry row"><span>Hesaplardaki toplam</span><b>'+m(c.total)+'</b></div>'+(em?'<div class="entry row"><span>Acil durum fonu (hedef)</span><b>'+m(-em)+'</b></div>':'')+'<div class="entry row"><span>Bu dönem ödenecek faturalar</span><b>'+m(-c.billsLeft)+'</b></div>'+(c.planYakin?'<div class="entry row"><span>Planlanan ödemeler (90 gün)</span><b>'+m(-c.planYakin)+'</b></div>':'')+'<div class="entry row"><b>Serbest para</b><b class="'+(c.free<0?'warn':'ok')+'">'+m(c.free)+'</b></div>'+(em?'<p class="notice">Acil durum fonu hedef olarak düşülüyor.'+(kum?' '+h(kum.n)+'\'da '+m(kum.v)+' var.':'')+'</p>':'');
   const notes=c.A.notlar||[];q('#btNotes').innerHTML=notes.map(([n,t])=>'<div class="entry"><b>'+h(n)+'</b><div class="muted">'+h(t)+'</div></div>').join('');q('#btNotes').closest('.card').classList.toggle('hide',!notes.length);
-  const sk=c.A.kredi_skoru_experian||[],last=sk[sk.length-1],prev=sk[sk.length-2],amex=c.A.amex||{};
+  const sk=c.A.kredi_skoru_experian||[],last=sk[sk.length-1],prev=sk[sk.length-2],amex={...(c.A.amex||{})};{const ax=c.accs.find(x=>/amex/i.test(x.n));if(ax)amex.borc=Math.max(0,-ax.v)}
   q('#btScore').closest('.card').classList.toggle('hide',!last);
   q('#btScore').innerHTML=last?'<div class="row"><div><b style="font-size:34px">'+last.skor+'</b> <span class="pill">'+(last.skor>=961?'Mükemmel':last.skor>=881?'İyi':last.skor>=721?'Orta':'Zayıf')+'</span></div><div class="muted" style="text-align:right">'+(prev?(last.skor-prev.skor)+' puan (önceki '+prev.skor+')':'')+'<br>"İyi" banda '+Math.max(0,881-last.skor)+' puan</div></div><div class="muted" style="margin-top:6px">'+sk.map(x=>x.ay.slice(5)+'/'+x.ay.slice(2,4)+': '+x.skor).join(' · ')+'</div>'+(amex.limit?'<div class="entry row" style="margin-top:6px"><div><b>Amex kullanımı</b><div class="muted">Ödeme ailende ama kart senin adına. %25 altı iyi, %10 altı ideal.</div></div><b>'+m(amex.borc)+' · %'+Math.round(amex.borc/amex.limit*100)+'</b></div>':''):'';
   const todos=c.A.yapilacaklar||[],done=lsg('butce_todos_'+who(),{});
@@ -568,7 +568,7 @@ function drawSettings(){
 function saveSettings(){
   const A={...(B.ayarlar||{})},el=q('#btSet');
   A.aylik_harcama_butcesi=Math.max(0,num(q('#btsBudget').value));A.donem_baslangic_gunu=Math.min(28,Math.max(1,Math.round(num(q('#btsDay').value))||15));A.acil_durum_fonu_hedefi=Math.max(0,num(q('#btsEm').value));
-  A.hesaplar=[...el.querySelectorAll('[data-acc]')].map(r=>({ad:r.querySelector('[data-f="ad"]').value.trim(),acilis:Math.round(num(r.querySelector('[data-f="acilis"]').value)*100)/100,tarih:r.querySelector('[data-f="tarih"]').value||ds(new Date())})).filter(a=>a.ad);
+  A.hesaplar=[...el.querySelectorAll('[data-acc]')].map(r=>({ad:r.querySelector('[data-f="ad"]').value.trim(),acilis:Math.round(num(r.querySelector('[data-f="acilis"]').value)*100)/100,tarih:r.querySelector('[data-f="tarih"]').value||ds(new Date())})).filter(a=>a.ad).map(a=>{const o=(B.ayarlar&&Array.isArray(B.ayarlar.hesaplar)?B.ayarlar.hesaplar:[]).find(x=>x.ad===a.ad);return o&&o.kredi?{...a,kredi:true}:a});
   if(new Set(A.hesaplar.map(a=>a.ad.toLowerCase())).size!==A.hesaplar.length){q('#btsMsg').textContent='Aynı adla iki hesap olamaz.';return}
   delete A.acilis_bakiyeleri_14_10_2026;
   const rules=q('#btsRules');if(rules)A.ozel_kurallar=rules.value.slice(0,8000);
@@ -702,14 +702,34 @@ async function _eskiTekDosya(){
 }
 window.butceAddPlan=p=>{if(!B||RO())return false;const t=String(p.tarih||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(t)||!(+p.tutar>0)){alert('Tarih ya da tutar anlaşılamadı.');return false}const A={...(B.ayarlar||{})};A.planlanan=(A.planlanan||[]).concat([{id:Date.now(),ad:String(p.ad||'Ödeme').slice(0,80),tutar:Math.round(+p.tutar*100)/100,tarih:t,not:String(p.not||'').slice(0,200)}]);B.ayarlar=A;push({ayarlar:A});draw();return true};
 document.addEventListener('click',e=>{const d=e.target.closest('[data-btdelplan]');if(d&&B&&!RO()){if(!confirm('Bu planlanan ödeme silinsin mi?'))return;const A={...(B.ayarlar||{})};A.planlanan=(A.planlanan||[]).filter(p=>String(p.id)!==d.dataset.btdelplan);B.ayarlar=A;push({ayarlar:A});draw();return}if(e.target.id==='btPlanEkle'){if(window.butceAddPlan({ad:q('#btPlanAd').value.trim()||'Ödeme',tutar:num(q('#btPlanTutar').value),tarih:q('#btPlanTarih').value,not:''})){q('#btPlanAd').value='';q('#btPlanTutar').value='';q('#btPlanTarih').value=''}}});
-window.butceUygula=d=>{if(!B||RO()||!d)return false;const A={...(B.ayarlar||{})},accs=accList(A),r2=x=>Math.round((+x||0)*100)/100,t=/^d{4}-d{2}-d{2}$/.test(d.tarih||'')?d.tarih:ds(new Date());
-  const hs=accs.find(a=>a.ad===d.hesap);const dogrula=()=>{const s={...(A.son_dogrulanan_bakiyeler||{})};s[d.hesap]=r2(d.tutar);s.tarihler={...(s.tarihler||{}),[d.hesap]:t};s.tarih=t;A.son_dogrulanan_bakiyeler=s};
-  if(d.tur==='dogrulanan_bakiye'){if(!hs){alert('Hesap bulunamadı: '+d.hesap);return false}dogrula()}
-  else if(d.tur==='bakiye_esitle'){if(!hs){alert('Hesap bulunamadı: '+d.hesap);return false}const sum=(B.islemler||[]).filter(x=>x.hesap===hs.ad&&x.tarih>=hs.tarih&&x.tarih<=t).reduce((a,x)=>a+x.tutar,0);const yeni=r2(r2(d.tutar)-sum);if(!confirm(hs.ad+' başlangıç bakiyesi '+m(hs.acilis)+' yerine '+m(yeni)+' olacak, böylece '+dt(t)+' bakiyesi '+m(d.tutar)+' olur. Onaylıyor musun?'))return false;A.hesaplar=accs.map(a=>a.ad===hs.ad?{...a,acilis:yeni}:a);dogrula()}
-  else if(d.tur==='hesap_ekle'){const ad=String(d.hesap||'').trim();if(!ad||hs){alert(ad?'Bu hesap zaten var.':'Hesap adı yok.');return false}A.hesaplar=accs.concat([{ad,acilis:r2(d.tutar),tarih:t}])}
-  else if(d.tur==='ayar'){if(!['aylik_harcama_butcesi','acil_durum_fonu_hedefi','donem_baslangic_gunu'].includes(d.alan)){alert('Bu ayar değiştirilemez.');return false}A[d.alan]=d.alan==='donem_baslangic_gunu'?Math.min(28,Math.max(1,Math.round(+d.tutar))):r2(d.tutar)}
-  else return false;
-  B.ayarlar=A;push({ayarlar:A});const so=q('#btSet');if(so)delete so.dataset.open;draw();return true};
+window.butceUygula=(liste)=>{const arr=Array.isArray(liste)?liste:[liste];if(!B||RO())return arr.map(()=>false);
+  const A={...(B.ayarlar||{})},r2=x=>Math.round((+x||0)*100)/100,isD=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||''),body={},up=[],del=[],fup=[],fdel=[];let ayarDegisti=false;
+  const hsl=()=>{if(!Array.isArray(A.hesaplar))A.hesaplar=accList(A).map(a=>({ad:a.ad,acilis:a.acilis,tarih:a.tarih}));else A.hesaplar=A.hesaplar.map(h=>({...h}));return A.hesaplar};
+  const findH=ad=>hsl().find(h=>h.ad===ad)||hsl().find(h=>String(h.ad).toLowerCase()===String(ad||'').toLowerCase());
+  const dogrula=(ad,tutar,t)=>{const s={...(A.son_dogrulanan_bakiyeler||{})};s[ad]=r2(tutar);s.tarihler={...(s.tarihler||{}),[ad]:t};s.tarih=t;A.son_dogrulanan_bakiyeler=s};
+  const sonuc=arr.map(d=>{try{
+    const t=isD(d.tarih)?d.tarih:ds(new Date()),id=Number(d.id);
+    switch(d.tur){
+    case 'dogrulanan_bakiye':{const h=findH(d.hesap);if(!h)throw 'Hesap bulunamadı: '+d.hesap;dogrula(h.ad,d.tutar,t);ayarDegisti=true;return true}
+    case 'bakiye_esitle':{const h=findH(d.hesap);if(!h)throw 'Hesap bulunamadı: '+d.hesap;const sum=(B.islemler||[]).filter(x=>x.hesap===h.ad&&x.tarih>=h.tarih&&x.tarih<=t).reduce((a,x)=>a+x.tutar,0);const yeni=r2(r2(d.tutar)-sum);if(!confirm(h.ad+' açılış bakiyesi '+m(h.acilis)+' yerine '+m(yeni)+' olacak ('+dt(t)+' bakiyesi '+m(d.tutar)+'). Onaylıyor musun?'))return false;h.acilis=yeni;dogrula(h.ad,d.tutar,t);ayarDegisti=true;return true}
+    case 'acilis_degistir':{const h=findH(d.hesap);if(!h)throw 'Hesap bulunamadı: '+d.hesap;h.acilis=r2((+h.acilis||0)+r2(d.tutar));ayarDegisti=true;return true}
+    case 'hesap_ekle':{const ad=String(d.hesap||'').trim();if(!ad)throw 'Hesap adı yok';if(findH(ad))throw 'Bu hesap zaten var: '+ad;const o={ad,acilis:r2(d.tutar),tarih:t};if(/kredi/i.test(d.alan||''))o.kredi=true;hsl().push(o);ayarDegisti=true;return true}
+    case 'hesap_sil':{const h=findH(d.hesap);if(!h)throw 'Hesap bulunamadı: '+d.hesap;if(!confirm(h.ad+' hesap listesinden çıkarılsın mı? (İşlemleri silinmez)'))return false;A.hesaplar=hsl().filter(x=>x.ad!==h.ad);ayarDegisti=true;return true}
+    case 'ayar':{if(!['aylik_harcama_butcesi','acil_durum_fonu_hedefi','donem_baslangic_gunu'].includes(d.alan))throw 'Bu ayar değiştirilemez';A[d.alan]=d.alan==='donem_baslangic_gunu'?Math.min(28,Math.max(1,Math.round(+d.tutar))):r2(d.tutar);ayarDegisti=true;return true}
+    case 'islem_guncelle':{const x=(B.islemler||[]).find(y=>y.id===id);if(!x)throw 'İşlem bulunamadı (#'+d.id+')';const al=String(d.alan||'');if(d.kategori&&ALL_CATS.includes(d.kategori)){x.kategori=d.kategori;if(d.kategori!=='İncelenecek')x.soru=null}if(d.detay)x.detay=d.detay;if(d.metin)x.note=d.metin;if(/tutar/.test(al))x.tutar=r2(d.tutar);if(/tarih/.test(al)&&isD(d.tarih))x.tarih=d.tarih;if(/hesap/.test(al)&&d.hesap)x.hesap=d.hesap;up.push(x);return true}
+    case 'islem_ekle':{if(!d.tutar)throw 'Tutar yok';const x={id:Date.now()+up.length,tarih:t,hesap:d.hesap||'',aciklama:d.metin||d.detay||'İşlem',tutar:r2(d.tutar),kategori:d.kategori&&ALL_CATS.includes(d.kategori)?d.kategori:'İncelenecek',detay:d.detay||'',note:'Asistanla eklendi',soru:null,bakiye:null,kaynak:'elle'};B.islemler.push(x);up.push(x);return true}
+    case 'islem_sil':{const x=(B.islemler||[]).find(y=>y.id===id);if(!x)throw 'İşlem bulunamadı (#'+d.id+')';if(!confirm('Silinsin mi? '+dt(x.tarih)+' · '+x.aciklama+' · '+m(x.tutar)))return false;B.islemler=B.islemler.filter(y=>y!==x);del.push(x.id);return true}
+    case 'fatura_ekle':{const f={id:Date.now()+fup.length,fatura:d.metin||'Fatura',tutar:r2(d.tutar),gun:d.gun>0?Math.round(d.gun):null,hesap:d.hesap||'',kategori:d.kategori||'Sabit Gider',butceye_dahil:d.detay==='butce_disi'?0:1,eslesme:d.alan||d.metin||'',tolerans:null,zarf:0,abonelik:0,note:'Asistanla eklendi'};B.faturalar=(B.faturalar||[]).concat([f]);fup.push(f);return true}
+    case 'fatura_guncelle':{const f=(B.faturalar||[]).find(y=>y.id===id);if(!f)throw 'Fatura bulunamadı (#'+d.id+')';if(d.metin)f.fatura=d.metin;if(d.tutar>0)f.tutar=r2(d.tutar);if(d.gun>0)f.gun=Math.round(d.gun);if(d.kategori)f.kategori=d.kategori;if(d.alan)f.eslesme=d.alan;if(d.detay==='butce_disi')f.butceye_dahil=0;if(d.detay==='butce_dahil')f.butceye_dahil=1;fup.push(f);return true}
+    case 'fatura_sil':{const f=(B.faturalar||[]).find(y=>y.id===id);if(!f)throw 'Fatura bulunamadı (#'+d.id+')';if(!confirm(f.fatura+' faturası silinsin mi?'))return false;B.faturalar=B.faturalar.filter(y=>y!==f);fdel.push(f.id);return true}
+    case 'plan_sil':{const n=(A.planlanan||[]).length;A.planlanan=(A.planlanan||[]).filter(p=>Number(p.id)!==id);if(A.planlanan.length===n)throw 'Planlanan ödeme bulunamadı';ayarDegisti=true;return true}
+    case 'kural_ekle':{if(!d.metin)throw 'Kural metni yok';A.ai_kurallar=(A.ai_kurallar||[]).concat([{metin:String(d.metin).slice(0,400),tarih:ds(new Date())}]).slice(-60);ayarDegisti=true;return true}
+    }
+    throw 'Bilinmeyen değişiklik: '+d.tur;
+  }catch(e){alert(String(e&&e.message||e));return false}});
+  if(ayarDegisti){B.ayarlar=A;body.ayarlar=A}if(up.length)body.islem_upsert=up;if(del.length)body.islem_delete=del;if(fup.length)body.fatura_upsert=fup;if(fdel.length)body.fatura_delete=fdel;
+  if(Object.keys(body).length){push(body);const so=q('#btSet');if(so)delete so.dataset.open;draw()}
+  return sonuc};
 window.butceOnayRapor=r=>{if(!B||RO())return false;const A={...(B.ayarlar||{})};A.onaylanan_raporlar=(A.onaylanan_raporlar||[]).concat([r]).slice(-10);B.ayarlar=A;push({ayarlar:A});return true};
 window.butceOpen=()=>{vis();if(!hasB())return;draw();pull()};
 window.butceVis=vis;
@@ -938,7 +958,7 @@ window.AIChat=function(el,mode,opt){
   function chip(list){chips.innerHTML=(list||ORNEK[mode]).slice(0,2).map(q=>'<button>'+h(q)+'</button>').join('')}
   function extra(m,i){let s='';
     if(m.taslak)s+='<div class="aitaslak"><div class="row"><b>✉️ Mesaj taslağı</b><span><button data-aicopy="'+i+'">Kopyala</button> <a class="aiwa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(m.taslak)+'">WhatsApp</a> <a class="aiwa" href="mailto:?subject='+encodeURIComponent('Ekstre itirazı')+'&body='+encodeURIComponent(m.taslak)+'">E-posta</a></span></div><pre>'+h(m.taslak)+'</pre></div>';
-    if(m.dg&&m.dg.length)s+='<div class="aiplan">'+m.dg.map((d,j)=>'<div class="row"><span>🛠️ '+h(d.aciklama||d.tur)+'</span>'+(RO()?'':(d.uygulandi?'<span class="ok">✓ Uygulandı</span>':'<button class="primary" data-aidg="'+i+'|'+j+'">Uygula</button>'))+'</div>').join('')+'</div>';
+    if(m.dg&&m.dg.length){const kalan=m.dg.filter(d=>!d.uygulandi).length;s+='<div class="aiplan">'+m.dg.map((d,j)=>'<div class="row"><span>🛠️ '+h(d.aciklama||d.tur)+'</span>'+(RO()?'':(d.uygulandi?'<span class="ok">✓ Uygulandı</span>':'<button class="primary" data-aidg="'+i+'|'+j+'">Uygula</button>'))+'</div>').join('')+(!RO()&&kalan>1?'<div class="row" style="justify-content:flex-end"><button class="primary" data-aidgall="'+i+'">✔ Hepsini uygula ('+kalan+')</button></div>':'')+'</div>'}
     if(m.planlar&&m.planlar.length)s+='<div class="aiplan">'+m.planlar.map((p,j)=>'<div class="row"><span>📅 <b>'+h(p.ad)+'</b> · '+h(p.tarih.split('-').reverse().join('/'))+' · <b>£'+Number(p.tutar).toLocaleString('tr-TR',{minimumFractionDigits:2})+'</b>'+(p.not?'<br><small class="muted">'+h(p.not)+'</small>':'')+'</span>'+(RO()?'':(p.eklendi?'<span class="ok">✓ Eklendi</span>':'<button class="primary" data-aiplan="'+i+'|'+j+'">Bütçeye ekle</button>'))+'</div>').join('')+'</div>';
     return s}
   function act(m,i){if(m.role!=='assistant')return '';const err=/^⚠️ Cevap alınamadı/.test(m.content);
@@ -990,7 +1010,8 @@ window.AIChat=function(el,mode,opt){
       const soru=(msgs.slice(0,i).reverse().find(x=>x.role==='user')||{}).content||'';
       if(mode==='butce'&&window.butceOnayRapor&&!window.butceOnayRapor({id:Date.now(),tarih:d.toISOString().slice(0,10),soru:soru.slice(0,300),rapor:m.content.slice(0,1200),yorumlar:(m.yorumlar||[]).slice(-5)}))return;
       m.onay=gun;store(mode,msgs);draw();return}
-    const dg=e.target.closest('[data-aidg]');if(dg&&!RO()){const[i,j]=dg.dataset.aidg.split('|').map(Number);const d=msgs[i].dg[j];if(window.butceUygula&&window.butceUygula(d)){d.uygulandi=true;store(mode,msgs);draw()}return}
+    const dg=e.target.closest('[data-aidg]');if(dg&&!RO()){const[i,j]=dg.dataset.aidg.split('|').map(Number);const d=msgs[i].dg[j];if(window.butceUygula&&window.butceUygula([d])[0]){d.uygulandi=true;store(mode,msgs);draw()}return}
+    const dga=e.target.closest('[data-aidgall]');if(dga&&!RO()&&window.butceUygula){const ms=msgs[+dga.dataset.aidgall],ls=ms.dg.filter(d=>!d.uygulandi);const r=window.butceUygula(ls);ls.forEach((d,k)=>{if(r[k])d.uygulandi=true});store(mode,msgs);draw();return}
     const p=e.target.closest('[data-aiplan]');if(p){const[i,j]=p.dataset.aiplan.split('|').map(Number);const pl=msgs[i].planlar[j];if(window.butceAddPlan&&window.butceAddPlan(pl)){pl.eklendi=true;store(mode,msgs);draw()}}
   });
   if(opt.ilkSoru){ta.value=opt.ilkSoru}
