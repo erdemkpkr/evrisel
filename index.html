@@ -608,6 +608,9 @@ function drawEarn(c){
    +'<div class="entry row"><div><b>EVRİ kazancı (ayda)</b><div class="muted">Son 28 günde '+m(sum28)+', '+worked+' gün çalışıldı · günde ortalama '+m(perDay)+'</div></div><b>'+m(evMonth)+'</b></div>'
    +'<div class="entry row"><div><b>Diğer gelirler</b><div class="muted">Evri ödemeleri dışı (Uber vb.) · son 30 gün</div></div><b>'+m(gig)+'</b></div>'
    +'<div class="entry row"><div><b>Evri Dönem '+EP.n+'</b><div class="muted">'+dt(EP.start)+' ile '+dt(EP.end)+' · şu ana kadar '+m(soFar)+(remDays?' · bu hızla dönem sonu':'')+'</div></div><b>'+m(epEst)+'</b></div>'
+   +(()=>{const iht=ihtiyac();if(!iht||!(iht.aylik>0))return '';const len=Math.round((pd(EP.end)-pd(EP.start))/864e5)+1,hedef=Math.ceil(iht.aylik*len/30.44/50)*50,kalan=Math.max(0,hedef-soFar);
+     const p28=last28.reduce((a,r)=>a+(+r.parcel||0)+(+r.collection||0),0),ppr=p28?sum28/p28:1,bugun=recs.some(r=>r.date===t&&g(r)>0),kg=Math.max(0,Math.round((pd(EP.end)-pd(t))/864e5)+(bugun?0:1)),gunde=kg?Math.ceil(kalan/ppr/kg):0;
+     return '<div class="entry row"><div><b>🎯 Dönem '+EP.n+' hedefi (harcamalarına göre)</b><div class="muted">Aylık ihtiyaç '+m(iht.aylik)+' × '+len+' gün · şu ana kadar '+m(soFar)+(kalan>0?' · kalan '+m(kalan)+(kg?', <b>günde '+gunde+' paket</b> ('+kg+' gün)':''):' · <b class="ok">hedef tamam 🎉</b>')+'</div></div><b class="'+(kalan>0&&epEst<hedef?'warn':'ok')+'">'+m(hedef)+'</b></div>'})()
    +(lp?'<div class="entry row"><div><b>Son Evri ödemesi</b><div class="muted">'+dt(lp.tarih)+' · '+lastPay.map(x=>h(x.hesap||'')+' '+m(x.tutar)).join(' + ')+' · önceki dönemin ücreti</div></div><b>'+m(lastSum)+'</b></div>':'')
    +'<div class="entry row"><div><b>Sıradaki Evri ödemesi</b><div class="muted">Dönem '+nxt.n+' · '+(nxt.est?'bitiş ':'bitti, ')+dt(nxt.end)+' · '+nextMonth(nxt.end)+' ayının 15-20\'si arası bekleniyor'+(nxt.est?' · tahmini':'')+'</div></div><b>'+m(nxt.amt)+'</b></div>'
    +(c.budget?'<div class="entry row"><div><b>Aylık bütçeye göre</b><div class="muted">Tahmini gelir '+m(total)+' − harcama bütçesi '+m(c.budget)+'</div></div><b class="'+(diff<0?'warn':'ok')+'">'+(diff>=0?'+':'')+m(diff)+'</b></div>':'')
@@ -735,6 +738,26 @@ window.butceUygula=(liste)=>{const arr=Array.isArray(liste)?liste:[liste];if(!B|
   if(Object.keys(body).length){push(body);const so=q('#btSet');if(so)delete so.dataset.open;draw()}
   return sonuc};
 window.butceOnayRapor=r=>{if(!B||RO())return false;const A={...(B.ayarlar||{})};A.onaylanan_raporlar=(A.onaylanan_raporlar||[]).concat([r]).slice(-10);B.ayarlar=A;push({ayarlar:A});return true};
+// Harcamalara göre aylık ihtiyaç (Evri hedefleri bunu kullanır: eğlence kartı Hedefler + kazanç kartı).
+// ihtiyaç = max(aylık harcama bütçesi, son 3 tamamlanmış bütçe döneminin gerçek harcaması (bütçe kategorileri + bankada görünmeyen nakit benzin)) + önümüzdeki 90 günün planlanan ödemeleri / 3
+let ihtPull=false;
+function ihtiyac(){
+  const k=who();if(!KISILER_B.includes(k))return null;
+  if(loadedFor!==k){B=lsg(ckey(),null);loadedFor=k}
+  if(!B){if(!ihtPull){ihtPull=true;pull().then(()=>{try{window.eglRender&&window.eglRender()}catch(e){}})}return null}
+  const A=B.ayarlar||{},sd=startDay(A),isl=B.islemler||[],today=ds(new Date()),P=period(today,sd),bas=A.zarf_oto_baslangic||'2026-10-15';
+  const addD=(x,n)=>{const d=pd(x);d.setDate(d.getDate()+n);return ds(d)};
+  const ev=B.evri&&B.evri.records,rec=Array.isArray(ev)?ev:((ev&&ev.records)||[]);
+  const per=[];let st=P.start;for(let i=0;i<3;i++){const pp=period(addD(st,-1),sd);if(pp.start<bas)break;per.push(pp);st=pp.start}
+  const donemler=per.map(pp=>{const ic=isl.filter(x=>x.tarih>=pp.start&&x.tarih<=pp.end);const harc=-ic.filter(x=>BUDGET_CATS.includes(x.kategori)).reduce((a,x)=>a+x.tutar,0);
+    const gun=new Set(ic.filter(x=>x.tutar<0&&/^yakıt/i.test(x.detay||'')).map(x=>x.tarih));
+    const nakit=rec.filter(r=>r.date>=pp.start&&r.date<=pp.end&&+r.fuel>0&&![-1,0,1].some(n=>gun.has(addD(r.date,n)))).reduce((a,r)=>a+(+r.fuel),0);
+    return{start:pp.start,end:pp.end,harc:Math.round((harc+nakit)*100)/100,nakit}});
+  const gercek=donemler.length?donemler.reduce((a,d)=>a+d.harc,0)/donemler.length:0,plan=Number(A.aylik_harcama_butcesi)||0;
+  const p90=(A.planlanan||[]).filter(p=>p.tarih>=today&&p.tarih<=addD(today,90)).reduce((a,p)=>a+(+p.tutar||0),0),planli=p90/3;
+  return{aylik:Math.max(plan,gercek)+planli,plan,gercek,donemler,planli,p90,kaynak:gercek>plan?'gercek':'plan'};
+}
+window.butceIhtiyac=ihtiyac;
 window.butceOpen=()=>{vis();if(!hasB())return;draw();pull()};
 window.butceVis=vis;
 initForm();vis();
@@ -1103,14 +1126,26 @@ function rekorlar(gun){
   return o}
 function hedefler(gun){
   const k=kisi(),H=lsg('evri_hedef_'+k,{}),t=today(),cp=(()=>{try{return currentPeriod()}catch(e){return null}})();
-  const ps=perStats(gun).filter(p=>p.end<t&&p.gunSay).slice(-3),ort=ps.length?ps.reduce((a,x)=>a+x.g,0)/ps.length:0;
-  const wk=grup(gun.filter(g=>g.date<monday(t)),monday).slice(-6),wort=wk.length?wk.reduce((a,x)=>a+x.p,0)/wk.length:0;
-  const mo=grup(gun.filter(g=>g.date<t.slice(0,7)),s=>s.slice(0,7)).slice(-3),mort=mo.length?mo.reduce((a,x)=>a+x.g,0)/mo.length:0;
-  const yuv=(v,s)=>Math.max(s,Math.round(v*1.05/s)*s);
-  const dH=H.donem||yuv(ort,50),wH=H.hafta||yuv(wort,50),mH=H.ay||yuv(mort,50);
   // Son 28 gun: paket basi brut, takvim gunu basina paket ve calisilan gun basina paket
   const s28=gun.filter(g=>g.date>add(t,-28)&&g.date<=t),p28=s28.reduce((a,x)=>a+x.p,0),g28=s28.reduce((a,x)=>a+x.g,0);
   const ppr=p28?g28/p28:1,gunlukP=p28/28,calisP=s28.length?p28/s28.length:0,bugunVar=gun.some(g=>g.date===t);
+  // Hedefler harcamalara gore (butce): yalnizca kendi kayitlarina bakarken
+  let me0='';try{me0=meKisi}catch(e){}
+  const iht=k===me0&&window.butceIhtiyac?window.butceIhtiyac():null,bir=Number(H.birikim)||0,ayl=iht&&iht.aylik>0?iht.aylik+bir:0;
+  const up=(v,s)=>Math.max(s,Math.ceil(v/s)*s),gunSay=(a,b)=>Math.round((pd(b)-pd(a))/864e5)+1;
+  const ms=t.slice(0,8)+'01',me=ds(new Date(pd(ms).getFullYear(),pd(ms).getMonth()+1,0));
+  let dH,wH,mH,acik='';
+  if(ayl){dH=up(ayl*(cp?gunSay(cp.start,cp.end):28)/30.44,50);mH=up(ayl*gunSay(ms,me)/30.44,50);wH=up(ayl*7/30.44/ppr,10);
+    const dn=iht.donemler.map(d=>dt(d.start)+'-'+dt(d.end)+' '+gb(d.harc)).join(', ');
+    acik='<div class="eglgoal"><b>💷 Hedefler harcamalarına göre</b><div style="font-size:13px;margin-top:4px">Aylık ihtiyaç <b class="eglblue">'+gb(ayl)+'</b> = '+(iht.kaynak==='gercek'?'gerçek harcaman <b>'+gb(iht.gercek)+'</b> (bütçen '+gb(iht.plan)+', geçildi)':'aylık bütçen <b>'+gb(iht.plan)+'</b>'+(iht.gercek?' (gerçek harcama '+gb(iht.gercek)+')':''))+(iht.planli?' + planlanan ödemeler <b>'+gb(iht.planli)+'</b>/ay':'')+(bir?' + birikim <b>'+gb(bir)+'</b>':'')+'.</div>'+(dn?'<div class="muted" style="font-size:12px">Gerçek harcama: '+dn+' (bütçe kategorileri + nakit benzin, Bütçe Dışı hariç).</div>':'')+'</div>'}
+  else{
+    const ps=perStats(gun).filter(p=>p.end<t&&p.gunSay).slice(-3),ort=ps.length?ps.reduce((a,x)=>a+x.g,0)/ps.length:0;
+    const wk=grup(gun.filter(g=>g.date<monday(t)),monday).slice(-6),wort=wk.length?wk.reduce((a,x)=>a+x.p,0)/wk.length:0;
+    const mo=grup(gun.filter(g=>g.date<t.slice(0,7)),s=>s.slice(0,7)).slice(-3),mort=mo.length?mo.reduce((a,x)=>a+x.g,0)/mo.length:0;
+    const yuv=(v,s)=>Math.max(s,Math.round(v*1.05/s)*s);dH=yuv(ort,50);wH=yuv(wort,50);mH=yuv(mort,50);
+    if(k===me0)acik='<p class="muted" style="font-size:12px">Bütçe yüklenince hedefler harcamalarına göre hesaplanır; şimdilik son dönemlerin ortalaması +%5.</p>'}
+  lss('evri_hedef_onr_'+k,{donem:dH,hafta:wH,ay:mH});
+  if(H.donem)dH=H.donem;if(H.hafta)wH=H.hafta;if(H.ay)mH=H.ay;
   const blok=(baslik,deger,hedef,bas,bit,f,tip)=>{
     const ilk=bugunVar?add(t,1):t,kalanGun=Math.max(0,Math.round((pd(bit)-pd(ilk))/864e5)+1),yuz=hedef?Math.min(100,deger/hedef*100):0,kalan=Math.max(0,hedef-deger);
     const hizDeger=tip==='paket'?gunlukP:gunlukP*ppr,tahmin=deger+hizDeger*kalanGun;
@@ -1121,12 +1156,12 @@ function hedefler(gun){
     else if(!kalanGun)kutu='<div class="eglpaket geri"><b>⏱️</b><div>Süre doldu, hedefin '+f(kalan)+' gerisinde kaldın.</div></div>';
     else kutu='<div class="eglpaket '+durum+'"><b>'+n0(gunde)+'</b><div>📦 Hedef için <strong>günde '+n0(gunde)+' paket</strong> atman lazım ('+kalanGun+' gün).<br><span class="muted" style="font-size:12px">Son 28 gün: çalıştığın günde ortalama '+n0(calisP)+' paket. '+(durum==='ok'?'Bu hızla tahmini '+f(tahmin)+', hedefi geçersin ✅':'Bu hızla tahmini '+f(tahmin)+', biraz hızlanman lazım ⚠️')+'</span></div></div>';
     return '<div class="eglgoal"><div class="row"><span><b>'+baslik+'</b> <span class="muted">'+dt(bas)+' → '+dt(bit)+'</span></span><span><b class="'+(durum==='geri'?'eglneg':'eglpos')+'">'+f(deger)+'</b> / '+f(hedef)+'</span></div><div class="eglbar '+(durum==='geri'?'geri':'ok')+'"><i style="width:'+yuz+'%"></i></div><div style="font-size:13px">%'+Math.floor(yuz)+' tamam · kalan '+f(kalan)+'</div>'+kutu+'</div>'};
-  let o='';
+  let o=acik;
   if(cp){const v=gun.filter(g=>g.date>=cp.start&&g.date<=cp.end).reduce((a,x)=>a+x.g,0);o+=blok('🏁 Dönem '+cp.n+' brüt',v,dH,cp.start,cp.end,gb,'gbp')}
   const ws=monday(t),wv=gun.filter(g=>g.date>=ws&&g.date<=t).reduce((a,x)=>a+x.p,0);o+=blok('📦 Bu hafta paket',wv,wH,ws,add(ws,6),n0,'paket');
-  const ms=t.slice(0,8)+'01',me=ds(new Date(pd(ms).getFullYear(),pd(ms).getMonth()+1,0)),mv=gun.filter(g=>g.date>=ms&&g.date<=t).reduce((a,x)=>a+x.g,0);o+=blok('🗓️ Bu ay brüt',mv,mH,ms,me,gb,'gbp');
+  const mv=gun.filter(g=>g.date>=ms&&g.date<=t).reduce((a,x)=>a+x.g,0);o+=blok('🗓️ Bu ay brüt',mv,mH,ms,me,gb,'gbp');
   o+='<p class="muted" style="font-size:12px;margin:6px 0 0">Paket hesabı son 28 günün paket başı ortalamasıyla (£'+ppr.toFixed(2).replace('.',',')+') yapılır. Bugünü kaydettiysen hesap yarından başlar.</p>';
-  o+='<details style="margin-top:10px"><summary class="muted">🎯 Hedefleri değiştir</summary><div class="eglset"><label>Dönem brüt hedefi (£)</label><input id="eglHD" inputmode="numeric" value="'+dH+'"></div><div class="eglset"><label>Haftalık paket hedefi</label><input id="eglHW" inputmode="numeric" value="'+wH+'"></div><div class="eglset"><label>Aylık brüt hedefi (£)</label><input id="eglHM" inputmode="numeric" value="'+mH+'"></div><div class="row" style="justify-content:flex-start;gap:6px"><button class="primary" id="eglHSave">Kaydet</button><button id="eglHReset">Önerilene dön</button></div><p class="muted" style="font-size:12px">Önerilen hedef son dönemlerin ortalamasının %5 fazlasıdır. Hedefler bu cihazda saklanır.</p></details>';
+  o+='<details style="margin-top:10px"><summary class="muted">🎯 Hedefleri değiştir</summary><div class="eglset"><label>Dönem brüt hedefi (£)</label><input id="eglHD" inputmode="numeric" value="'+dH+'"></div><div class="eglset"><label>Haftalık paket hedefi</label><input id="eglHW" inputmode="numeric" value="'+wH+'"></div><div class="eglset"><label>Aylık brüt hedefi (£)</label><input id="eglHM" inputmode="numeric" value="'+mH+'"></div><div class="eglset"><label>Aylık birikim (£, ihtiyaca eklenir)</label><input id="eglHB" inputmode="numeric" value="'+(bir||'')+'"></div><div class="row" style="justify-content:flex-start;gap:6px"><button class="primary" id="eglHSave">Kaydet</button><button id="eglHReset">Önerilene dön</button></div><p class="muted" style="font-size:12px">Elle değiştirdiğin hedef sabit kalır; "Önerilene dön" harcamalarına göre hesaplanana döner (birikim korunur). Bu cihazda saklanır.</p></details>';
   return o}
 function istatistik(gun,fuelAll){
   const t=today();let o='';
@@ -1164,7 +1199,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-egl]');if(b){tabSel=b.dataset.egl;lss('evri_egl_tab2',tabSel);draw();return}
   if(e.target.id==='eglOff'){try{localStorage.setItem(KEY,'off')}catch(x){}draw();return}
   if(e.target.id==='eglOn'){try{localStorage.removeItem(KEY)}catch(x){}draw();return}
-  if(e.target.id==='eglHSave'||e.target.id==='eglHReset'){const k='evri_hedef_'+kisi();if(e.target.id==='eglHReset')lss(k,{});else{const v=id=>Math.max(0,Number(String(document.getElementById(id).value).replace(/[^\d.]/g,''))||0);lss(k,{donem:v('eglHD'),hafta:v('eglHW'),ay:v('eglHM')})}draw()}
+  if(e.target.id==='eglHSave'||e.target.id==='eglHReset'){const k='evri_hedef_'+kisi();const v=id=>{const x=document.getElementById(id);return x?Math.max(0,Number(String(x.value).replace(/[^\d.]/g,''))||0):0};if(e.target.id==='eglHReset')lss(k,{birikim:v('eglHB')});else{const n={birikim:v('eglHB')},onr=lsg('evri_hedef_onr_'+kisi(),{});['donem','hafta','ay'].forEach((f,ix)=>{const val=v(['eglHD','eglHW','eglHM'][ix]);if(val&&val!==onr[f])n[f]=val});lss(k,n)}draw()}
 });
 function renkle(){if(!on())return;document.querySelectorAll('.metric b,#btDaily,.bthero b').forEach(b=>{const tx=(b.textContent||'').trim();b.classList.remove('eglneg','eglpos');if(/^[-−]|£\s*[-−]|^-?£-/.test(tx)||/^-/.test(tx.replace(/[£\s]/g,'')))b.classList.add('eglneg')})}
 let rT=null;const rk=()=>{clearTimeout(rT);rT=setTimeout(()=>{try{renkle()}catch(e){}},60)};
