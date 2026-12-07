@@ -391,7 +391,7 @@ payments=lsGet('evri_pay_cache',[]);statements=lsGet('evri_st_cache',[]);
 function cacheOwn(){if(readOnly())return;lsSet(key,data);lsSet('evri_pay_cache',payments);lsSet('evri_st_cache',statements)}
 function showWho(){const n=kisiAd[viewKisi]||'';$('#who').textContent=n?' · '+n:'';document.title=n?'EVRİ Takip · '+n:'EVRİ Takip';
  $('#whoSel').innerHTML=meKisi?kisiler.map(k=>'<button data-k="'+k+'" class="'+(k===viewKisi?'active':'')+'">'+esc(kisiAd[k]||k)+(k===meKisi&&!meRO?' (ben)':'')+'</button>'+(k===meKisi&&(meKisi==='erdem'||meKisi==='arif')?'<button data-tab="butce" class="btwho'+(document.body.classList.contains('inbt')?' active':'')+'">💷 Bütçe</button>'+(meKisi==='erdem'?'<button data-tab="istat" class="btwho'+(document.body.classList.contains('inist')?' active':'')+'">📊 İstatistik</button>'+(!meRO?'<button data-fit="1" class="btwho">💪 Fiziksel</button>':''):''):'')).join(''):'';
- $('#whoSel button').forEach(b=>b.onclick=()=>{if(b.dataset.fit){window.fitAc&&window.fitAc();return}if(b.dataset.tab){tab(b.dataset.tab);return}if(document.body.classList.contains('inbt')||document.body.classList.contains('inist'))tab('home');switchView(b.dataset.k)});
+ $$('#whoSel button').forEach(b=>b.onclick=()=>{if(b.dataset.fit){window.fitAc&&window.fitAc();return}if(b.dataset.tab){tab(b.dataset.tab);return}if(document.body.classList.contains('inbt')||document.body.classList.contains('inist'))tab('home');switchView(b.dataset.k)});
  const ro=readOnly();document.body.classList.toggle('ro',ro);const bar=$('#roBar');bar.classList.toggle('hide',!ro);bar.textContent=meRO?(kisiAd[viewKisi]||viewKisi)+' kayıtlarını salt okunur görüntülüyorsunuz. Değişiklik yapılamaz.':ro?(kisiAd[viewKisi]||viewKisi)+' kayıtlarını görüntülüyorsunuz (salt okunur). Kendi kayıtlarınız için '+(kisiAd[meKisi]||meKisi)+' düğmesine basın.':'';
  if(ro&&!$('#form').classList.contains('hide'))tab('home')}
 function switchView(k){if(!k||k===viewKisi)return;viewKisi=k;if(k===meKisi){data=lsGet(key,[]);payments=lsGet('evri_pay_cache',[]);statements=lsGet('evri_st_cache',[])}else{data=[];payments=[];statements=[]}selPeriod=null;showWho();render();pull()}
@@ -754,8 +754,10 @@ function ihtiyac(){
     const nakit=rec.filter(r=>r.date>=pp.start&&r.date<=pp.end&&+r.fuel>0&&![-1,0,1].some(n=>gun.has(addD(r.date,n)))).reduce((a,r)=>a+(+r.fuel),0);
     return{start:pp.start,end:pp.end,harc:Math.round((harc+nakit)*100)/100,nakit}});
   const gercek=donemler.length?donemler.reduce((a,d)=>a+d.harc,0)/donemler.length:0,plan=Number(A.aylik_harcama_butcesi)||0;
-  const p90=(A.planlanan||[]).filter(p=>p.tarih>=today&&p.tarih<=addD(today,90)).reduce((a,p)=>a+(+p.tutar||0),0),planli=p90/3;
-  return{aylik:Math.max(plan,gercek)+planli,plan,gercek,donemler,planli,p90,kaynak:gercek>plan?'gercek':'plan'};
+  // Planlanan ödemeler son tarihine kadar bitirilir: tutar / son tarihe kalan ay (en az 1). Örnek: 31 Ocak vergisi Aralık-Ocak'a bölünür.
+  const plist=(A.planlanan||[]).filter(p=>p.tarih>=today&&(+p.tutar||0)>0).map(p=>{const ay=Math.max(1,(pd(p.tarih)-pd(today))/864e5/30.44);return{ad:p.ad,tutar:+p.tutar,tarih:p.tarih,ay,aylik:+p.tutar/ay}});
+  const planli=plist.reduce((a,p)=>a+p.aylik,0),p90=plist.reduce((a,p)=>a+p.tutar,0);
+  return{aylik:Math.max(plan,gercek)+planli,plan,gercek,donemler,planli,plist,p90,kaynak:gercek>plan?'gercek':'plan'};
 }
 window.butceIhtiyac=ihtiyac;
 window.butceOpen=()=>{vis();if(!hasB())return;draw();pull()};
@@ -1137,7 +1139,7 @@ function hedefler(gun){
   let dH,wH,mH,acik='';
   if(ayl){dH=up(ayl*(cp?gunSay(cp.start,cp.end):28)/30.44,50);mH=up(ayl*gunSay(ms,me)/30.44,50);wH=up(ayl*7/30.44/ppr,10);
     const dn=iht.donemler.map(d=>dt(d.start)+'-'+dt(d.end)+' '+gb(d.harc)).join(', ');
-    acik='<div class="eglgoal"><b>💷 Hedefler harcamalarına göre</b><div style="font-size:13px;margin-top:4px">Aylık ihtiyaç <b class="eglblue">'+gb(ayl)+'</b> = '+(iht.kaynak==='gercek'?'gerçek harcaman <b>'+gb(iht.gercek)+'</b> (bütçen '+gb(iht.plan)+', geçildi)':'aylık bütçen <b>'+gb(iht.plan)+'</b>'+(iht.gercek?' (gerçek harcama '+gb(iht.gercek)+')':''))+(iht.planli?' + planlanan ödemeler <b>'+gb(iht.planli)+'</b>/ay':'')+(bir?' + birikim <b>'+gb(bir)+'</b>':'')+'.</div>'+(dn?'<div class="muted" style="font-size:12px">Gerçek harcama: '+dn+' (bütçe kategorileri + nakit benzin, Bütçe Dışı hariç).</div>':'')+'</div>'}
+    acik='<div class="eglgoal"><b>💷 Hedefler harcamalarına göre</b><div style="font-size:13px;margin-top:4px">Aylık ihtiyaç <b class="eglblue">'+gb(ayl)+'</b> = '+(iht.kaynak==='gercek'?'gerçek harcaman <b>'+gb(iht.gercek)+'</b> (bütçen '+gb(iht.plan)+', geçildi)':'aylık bütçen <b>'+gb(iht.plan)+'</b>'+(iht.gercek?' (gerçek harcama '+gb(iht.gercek)+')':''))+(iht.planli?' + planlanan ödemeler <b>'+gb(iht.planli)+'</b>/ay ('+(iht.plist||[]).map(p=>h(p.ad)+' '+gb(p.tutar)+', son tarih '+dt(p.tarih)+', ayda '+gb(p.aylik)).join('; ')+')':'')+(bir?' + birikim <b>'+gb(bir)+'</b>':'')+'.</div>'+(dn?'<div class="muted" style="font-size:12px">Gerçek harcama: '+dn+' (bütçe kategorileri + nakit benzin, Bütçe Dışı hariç).</div>':'')+'</div>'}
   else{
     const ps=perStats(gun).filter(p=>p.end<t&&p.gunSay).slice(-3),ort=ps.length?ps.reduce((a,x)=>a+x.g,0)/ps.length:0;
     const wk=grup(gun.filter(g=>g.date<monday(t)),monday).slice(-6),wort=wk.length?wk.reduce((a,x)=>a+x.p,0)/wk.length:0;
