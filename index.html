@@ -390,8 +390,8 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 payments=lsGet('evri_pay_cache',[]);statements=lsGet('evri_st_cache',[]);
 function cacheOwn(){if(readOnly())return;lsSet(key,data);lsSet('evri_pay_cache',payments);lsSet('evri_st_cache',statements)}
 function showWho(){const n=kisiAd[viewKisi]||'';$('#who').textContent=n?' · '+n:'';document.title=n?'EVRİ Takip · '+n:'EVRİ Takip';
- $('#whoSel').innerHTML=meKisi?kisiler.map(k=>'<button data-k="'+k+'" class="'+(k===viewKisi?'active':'')+'">'+esc(kisiAd[k]||k)+(k===meKisi&&!meRO?' (ben)':'')+'</button>'+(k===meKisi&&(meKisi==='erdem'||meKisi==='arif')?'<button data-tab="butce" class="btwho'+(document.body.classList.contains('inbt')?' active':'')+'">💷 Bütçe</button>'+(meKisi==='erdem'?'<button data-tab="istat" class="btwho'+(document.body.classList.contains('inist')?' active':'')+'">📊 İstatistik</button>'+(!meRO?'<button data-fit="1" class="btwho">💪 Fiziksel</button>':''):''):'')).join(''):'';
- $$('#whoSel button').forEach(b=>b.onclick=()=>{if(b.dataset.fit){window.fitAc&&window.fitAc();return}if(b.dataset.tab){tab(b.dataset.tab);return}if(document.body.classList.contains('inbt')||document.body.classList.contains('inist'))tab('home');switchView(b.dataset.k)});
+ $('#whoSel').innerHTML=meKisi?kisiler.map(k=>'<button data-k="'+k+'" class="'+(k===viewKisi?'active':'')+'">'+esc(kisiAd[k]||k)+(k===meKisi&&!meRO?' (ben)':'')+'</button>'+(k===meKisi&&(meKisi==='erdem'||meKisi==='arif')?'<button data-tab="butce" class="btwho'+(document.body.classList.contains('inbt')?' active':'')+'">💷 Bütçe</button>'+(meKisi==='erdem'?'<button data-tab="istat" class="btwho'+(document.body.classList.contains('inist')?' active':'')+'">📊 İstatistik</button>'+(!meRO?'<button data-fit="1" class="btwho">💪 Fiziksel</button><button data-yasam="1" class="btwho">🌿 Yaşam</button>':''):''):'')).join(''):'';
+ $$('#whoSel button').forEach(b=>b.onclick=()=>{if(b.dataset.fit){window.fitAc&&window.fitAc();return}if(b.dataset.yasam){window.yasamAc&&window.yasamAc();return}if(b.dataset.tab){tab(b.dataset.tab);return}if(document.body.classList.contains('inbt')||document.body.classList.contains('inist'))tab('home');switchView(b.dataset.k)});
  const ro=readOnly();document.body.classList.toggle('ro',ro);const bar=$('#roBar');bar.classList.toggle('hide',!ro);bar.textContent=meRO?(kisiAd[viewKisi]||viewKisi)+' kayıtlarını salt okunur görüntülüyorsunuz. Değişiklik yapılamaz.':ro?(kisiAd[viewKisi]||viewKisi)+' kayıtlarını görüntülüyorsunuz (salt okunur). Kendi kayıtlarınız için '+(kisiAd[meKisi]||meKisi)+' düğmesine basın.':'';
  if(ro&&!$('#form').classList.contains('hide'))tab('home')}
 function switchView(k){if(!k||k===viewKisi)return;viewKisi=k;if(k===meKisi){data=lsGet(key,[]);payments=lsGet('evri_pay_cache',[]);statements=lsGet('evri_st_cache',[])}else{data=[];payments=[];statements=[]}selPeriod=null;showWho();render();pull()}
@@ -1213,6 +1213,27 @@ setTimeout(drawAll,0);
 </script>
 <!-- EGLENCE BITIR -->
 
+<!-- YASAM BASLA: sayfa sunucudan (/api/yasam/sayfa, kaynak yasam.html) yalnizca Erdem'in kendi anahtariyla gelir. Kaldirmak icin bu blogu ve whoSel'deki data-yasam dugmesini sil. -->
+<style>#yasamLayer{position:fixed;inset:0;z-index:1000;background:#efe9fb;display:none}#yasamLayer.show{display:block}#yasamLayer iframe{width:100%;height:100%;border:0;display:block}#yasamLayer .ymsg{color:#2b2140;font:600 16px system-ui;padding:72px 20px;text-align:center}#yasamLayer .ymsg button{background:#2b2140;color:#fff}body.yasamacik{overflow:hidden}</style>
+<div id="yasamLayer"></div>
+<script>
+(function(){
+  const L=document.getElementById('yasamLayer');let yuklu=false;
+  function kapat(){L.classList.remove('show');document.body.classList.remove('yasamacik')}
+  window.yasamAc=async function(){
+    L.classList.add('show');document.body.classList.add('yasamacik');try{if(location.hash!=='#yasam')history.pushState({yasam:1},'','#yasam')}catch(e){}
+    if(yuklu)return;
+    L.innerHTML='<div class="ymsg">Yaşam açılıyor</div>';
+    try{const r=await fetch(API+'/api/yasam/sayfa',{headers:{'x-api-key':apiKey}});if(!r.ok)throw new Error(r.status===403?'Bu bölüm bu anahtarla açılmıyor.':'Yüklenemedi ('+r.status+')');
+      const f=document.createElement('iframe');f.title='Yaşam';f.srcdoc=await r.text();L.innerHTML='';L.appendChild(f);yuklu=true}
+    catch(e){L.innerHTML='<div class="ymsg">'+String(e.message||e).replace(/[<>&]/g,'')+'<br><br><button onclick="history.back()">Geri</button></div>'}
+  };
+  window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data==='yasam-kapat'){if(location.hash==='#yasam')history.back();else kapat()}});
+  window.addEventListener('popstate',()=>{if(location.hash!=='#yasam')kapat()});
+  if(location.hash==='#yasam')setTimeout(()=>{try{if(meKisi==='erdem'&&!meRO)window.yasamAc()}catch(e){}},1500);
+})();
+</script>
+<!-- YASAM BITIR -->
 <!-- FIZIKSEL BASLA: Erdem Fit tam ekran katman olarak acilir (kaynak fit.html, node kurulum/fit-gom.js ile asagidaki #fitSrc icine gomulur). Kaldirmak icin bu blogu ve whoSel'deki data-fit dugmesini sil. -->
 <style>#fitLayer{position:fixed;inset:0;z-index:1000;background:#1b1e25;display:none}#fitLayer.show{display:block}#fitLayer iframe{width:100%;height:100%;border:0;display:block}body.fitacik{overflow:hidden}</style>
 <div id="fitLayer"></div>
