@@ -390,8 +390,8 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 payments=lsGet('evri_pay_cache',[]);statements=lsGet('evri_st_cache',[]);
 function cacheOwn(){if(readOnly())return;lsSet(key,data);lsSet('evri_pay_cache',payments);lsSet('evri_st_cache',statements)}
 function showWho(){const n=kisiAd[viewKisi]||'';$('#who').textContent=n?' · '+n:'';document.title=n?'EVRİ Takip · '+n:'EVRİ Takip';
- $('#whoSel').innerHTML=meKisi?kisiler.map(k=>'<button data-k="'+k+'" class="'+(k===viewKisi?'active':'')+'">'+esc(kisiAd[k]||k)+(k===meKisi&&!meRO?' (ben)':'')+'</button>'+(k===meKisi&&(meKisi==='erdem'||meKisi==='arif')?'<button data-tab="butce" class="btwho'+(document.body.classList.contains('inbt')?' active':'')+'">💷 Bütçe</button>'+(meKisi==='erdem'?'<button data-tab="istat" class="btwho'+(document.body.classList.contains('inist')?' active':'')+'">📊 İstatistik</button>'+(!meRO?'<button data-fit="1" class="btwho">💪 Fiziksel</button>':'')+'<button data-gezi="1" class="btwho">✈️ Gezi</button>':''):'')).join(''):'';
- $$('#whoSel button').forEach(b=>b.onclick=()=>{if(b.dataset.fit){window.fitAc&&window.fitAc();return}if(b.dataset.gezi){window.geziAc&&window.geziAc();return}if(b.dataset.tab){tab(b.dataset.tab);return}if(document.body.classList.contains('inbt')||document.body.classList.contains('inist'))tab('home');switchView(b.dataset.k)});
+ $('#whoSel').innerHTML=meKisi?kisiler.map(k=>'<button data-k="'+k+'" class="'+(k===viewKisi?'active':'')+'">'+esc(kisiAd[k]||k)+(k===meKisi&&!meRO?' (ben)':'')+'</button>'+(k===meKisi&&(meKisi==='erdem'||meKisi==='arif')?'<button data-tab="butce" class="btwho'+(document.body.classList.contains('inbt')?' active':'')+'">💷 Bütçe</button>'+(meKisi==='erdem'?'<button data-tab="istat" class="btwho'+(document.body.classList.contains('inist')?' active':'')+'">📊 İstatistik</button>'+(!meRO?'<button data-fit="1" class="btwho">💪 Fiziksel</button>':''):''):'')).join(''):'';
+ $$('#whoSel button').forEach(b=>b.onclick=()=>{if(b.dataset.fit){window.fitAc&&window.fitAc();return}if(b.dataset.tab){tab(b.dataset.tab);return}if(document.body.classList.contains('inbt')||document.body.classList.contains('inist'))tab('home');switchView(b.dataset.k)});
  const ro=readOnly();document.body.classList.toggle('ro',ro);const bar=$('#roBar');bar.classList.toggle('hide',!ro);bar.textContent=meRO?(kisiAd[viewKisi]||viewKisi)+' kayıtlarını salt okunur görüntülüyorsunuz. Değişiklik yapılamaz.':ro?(kisiAd[viewKisi]||viewKisi)+' kayıtlarını görüntülüyorsunuz (salt okunur). Kendi kayıtlarınız için '+(kisiAd[meKisi]||meKisi)+' düğmesine basın.':'';
  if(ro&&!$('#form').classList.contains('hide'))tab('home')}
 function switchView(k){if(!k||k===viewKisi)return;viewKisi=k;if(k===meKisi){data=lsGet(key,[]);payments=lsGet('evri_pay_cache',[]);statements=lsGet('evri_st_cache',[])}else{data=[];payments=[];statements=[]}selPeriod=null;showWho();render();pull()}
@@ -1213,27 +1213,6 @@ setTimeout(drawAll,0);
 </script>
 <!-- EGLENCE BITIR -->
 
-<!-- GEZI BASLA: gezi sayfasi sunucudan (/api/gezi/sayfa) yalnizca Erdem ve izleyici anahtariyla gelir, icerigi burada degil. Kaldirmak icin bu blogu ve whoSel'deki data-gezi dugmesini sil. -->
-<style>#geziLayer{position:fixed;inset:0;z-index:1000;background:#141b24;display:none}#geziLayer.show{display:block}#geziLayer iframe{width:100%;height:100%;border:0;display:block}#geziLayer .gmsg{color:#eef2f6;font:16px system-ui;padding:40px 20px;text-align:center}body.geziacik{overflow:hidden}</style>
-<div id="geziLayer"></div>
-<script>
-(function(){
-  const L=document.getElementById('geziLayer');let yuklu=false;
-  function kapat(){L.classList.remove('show');document.body.classList.remove('geziacik')}
-  window.geziAc=async function(){
-    L.classList.add('show');document.body.classList.add('geziacik');try{history.pushState({gezi:1},'','#gezi')}catch(e){}
-    if(yuklu)return;
-    L.innerHTML='<div class="gmsg">Gezi planı yükleniyor…</div>';
-    try{const r=await fetch(API+'/api/gezi/sayfa',{headers:{'x-api-key':apiKey}});if(!r.ok)throw new Error(r.status===403?'Bu bölüm bu anahtarla açılmıyor.':'Yüklenemedi ('+r.status+')');
-      const f=document.createElement('iframe');f.title='Gezi';f.srcdoc=await r.text();L.innerHTML='';L.appendChild(f);yuklu=true}
-    catch(e){L.innerHTML='<div class="gmsg">'+String(e.message||e).replace(/[<>&]/g,'')+'<br><br><button onclick="history.back()">Geri</button></div>'}
-  };
-  window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data==='gezi-kapat'){if(location.hash==='#gezi')history.back();else kapat()}});
-  window.addEventListener('popstate',()=>{if(location.hash!=='#gezi')kapat()});
-  if(location.hash==='#gezi')setTimeout(()=>{try{if(meKisi==='erdem')window.geziAc()}catch(e){}},1500);
-})();
-</script>
-<!-- GEZI BITIR -->
 <!-- FIZIKSEL BASLA: Erdem Fit tam ekran katman olarak acilir (kaynak fit.html, node kurulum/fit-gom.js ile asagidaki #fitSrc icine gomulur). Kaldirmak icin bu blogu ve whoSel'deki data-fit dugmesini sil. -->
 <style>#fitLayer{position:fixed;inset:0;z-index:1000;background:#1b1e25;display:none}#fitLayer.show{display:block}#fitLayer iframe{width:100%;height:100%;border:0;display:block}body.fitacik{overflow:hidden}</style>
 <div id="fitLayer"></div>
